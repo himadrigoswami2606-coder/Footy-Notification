@@ -1,0 +1,25 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local User Database, Logs & Cached Team Logos
+data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Runtime Generated & User-Uploaded Sound Packs
+assets/sounds/
+assets/custom_sounds/
+
+# Build / Editor Artifacts
+build/
+dist/
+scratch/
+.vscode/
+.idea/
+*.tmp

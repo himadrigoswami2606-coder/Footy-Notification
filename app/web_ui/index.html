@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Footy &amp; Live Score Notifier — Sofascore Control Center</title>
+<style>
+  :root {
+    --bg: #0b1116; --panel: #121a22; --panel2: #17212b; --border: #243240;
+    --text: #e6edf3; --muted: #8b9bb0; --accent: #10b981; --accent-hover: #059669;
+    --danger: #ef4444; --warn: #f59e0b; --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.45;
+  }
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 14px 22px; display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px; position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .status-pill {
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .tabs {
+    display: flex; gap: 6px; padding: 12px 22px 0; border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .tab {
+    background: transparent; border: none; color: var(--muted); font-size: 14px; font-weight: 600;
+    padding: 10px 16px; cursor: pointer; border-bottom: 2px solid transparent;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  main { max-width: 1060px; margin: 0 auto; padding: 20px 22px 48px; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input[type="text"], input[type="number"], select {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 8px 11px; font-size: 13px; outline: none;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--accent); }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 8px 13px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: 0.15s;
+  }
+  button:hover { border-color: #3a4f66; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #042116; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.danger { color: #fca5a5; border-color: #7f1d1d; }
+  button.sm { padding: 5px 10px; font-size: 12px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .item-main { min-width: 0; flex: 1; }
+  .item-title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .badge {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    padding: 2px 6px; border-radius: 4px; background: #1e293b; color: #93c5fd;
+  }
+  .badge.live { background: #7f1d1d; color: #fecaca; }
+  .badge.ended { background: #334155; color: #cbd5e1; }
+  .badge.stumps { background: #78350f; color: #fde68a; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .toggle-row {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .toggle-card {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .toggle-card-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .sound-bar {
+    display: flex; align-items: center; gap: 6px; padding-top: 7px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .sound-bar select { flex: 1; min-width: 0; padding: 5px 8px; font-size: 12px; }
+  .toggle-row label, .toggle-card label { font-size: 13px; font-weight: 600; display: block; cursor: pointer; }
+  .toggle-desc { font-size: 11px; color: var(--muted); }
+  .switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: #334155; border-radius: 999px; cursor: pointer; transition: 0.2s;
+  }
+  .slider:before {
+    content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%; transition: 0.2s;
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider:before { transform: translateX(18px); }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none;
+    align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    width: 100%; max-width: 720px; max-height: 85vh; display: flex; flex-direction: column;
+  }
+  .modal-head {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-body { padding: 16px 18px; overflow-y: auto; }
+  .toast-msg {
+    position: fixed; bottom: 18px; right: 18px; background: var(--panel2); border: 1px solid var(--accent);
+    color: var(--text); padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; z-index: 60;
+  }
+  .muted { color: var(--muted); font-size: 13px; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="dot"></div>
+    <h1>Sofascore Live Score Notifier</h1>
+    <span id="statusPill" class="status-pill">Loading...</span>
+  </div>
+  <div class="row">
+    <button onclick="refreshSchedule()">Refresh Schedule</button>
+    <button class="sm" onclick="closeUI()">Save &amp; Close UI</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('schedule', this)">Live &amp; Schedule</button>
+  <button class="tab" onclick="switchTab('follows', this)">Search &amp; Follows</button>
+  <button class="tab" onclick="switchTab('prefs', this)">Preferences (Total Settings)</button>
+</div>
+
+<main>
+  <!-- TAB 1: LIVE & SCHEDULE -->
+  <section id="tab-schedule" class="section active">
+    <div class="card">
+      <h2>Live Now <span id="liveCount" class="muted"></span></h2>
+      <div id="liveList" class="list"><div class="muted">No live tracked matches right now.</div></div>
+    </div>
+    <div class="card">
+      <h2>Stumps &amp; Ended Today <span id="endedCount" class="muted"></span></h2>
+      <div id="endedList" class="list"><div class="muted">No stumps or ended matches today.</div></div>
+    </div>
+    <div class="card">
+      <h2>Upcoming Matches (Next 7 Days) <span id="upCount" class="muted"></span></h2>
+      <div class="row" style="margin-bottom:10px; gap:8px;">
+        <input id="upFilterText" type="text" placeholder="Filter by team or league (e.g. Manchester, East Bengal, Arsenal, ISL)..." style="flex:1; min-width:200px;" oninput="renderSchedule()" />
+        <select id="upFilterSport" onchange="renderSchedule()">
+          <option value="all">All Sports</option>
+          <option value="football">Football</option>
+          <option value="cricket">Cricket</option>
+        </select>
+        <select id="upFilterLeague" onchange="renderSchedule()" style="max-width:210px;">
+          <option value="">All Leagues</option>
+        </select>
+        <select id="upFilterDay" onchange="renderSchedule()">
+          <option value="all">Next 7 Days</option>
+          <option value="today">Today</option>
+          <option value="tomorrow">Tomorrow</option>
+        </select>
+        <button class="sm" type="button" onclick="clearScheduleFilter()">Clear</button>
+      </div>
+      <div id="upcomingList" class="list"><div class="muted">No upcoming matches loaded yet.</div></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SEARCH & FOLLOWS -->
+  <section id="tab-follows" class="section">
+    <div class="card">
+      <h2>Search Football (FotMob) &amp; Cricket (Cricbuzz)</h2>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="searchQuery" type="text" placeholder="e.g. East Bengal, Manchester United, Premier League, UCL, ISL..." style="flex:1; min-width:220px;" onkeydown="if(event.key==='Enter') doSearch()" />
+        <select id="searchSport">
+          <option value="all">All Sports</option>
+          <option value="football">Football</option>
+          <option value="cricket">Cricket</option>
+          <option value="motorsport">F1 / Motorsport</option>
+        </select>
+        <button class="primary" onclick="doSearch()">Search</button>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <span class="muted">Quick search:</span>
+        <button class="sm" onclick="quickSearch('East Bengal FC','football')">East Bengal FC</button>
+        <button class="sm" onclick="quickSearch('Manchester United','football')">Manchester United</button>
+        <button class="sm" onclick="quickSearch('Premier League','football')">Premier League</button>
+        <button class="sm" onclick="quickSearch('UEFA Champions League','football')">Champions League</button>
+        <button class="sm" onclick="quickSearch('Indian Super League','football')">ISL</button>
+        <button class="sm" onclick="quickSearch('Bengal','cricket')">Bengal Cricket</button>
+        <button class="sm" onclick="quickSearch('ICC World Test Championship','cricket')">ICC WTC</button>
+        <button class="sm" onclick="quickSearch('Formula 1','motorsport')">Formula 1</button>
+      </div>
+      <div id="searchResults" class="list"></div>
+    </div>
+
+    <div class="card">
+      <h2>Paste FotMob / Cricbuzz / Sofascore URL or Backup Follows</h2>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="importUrl" type="text" placeholder="Paste any fotmob.com, cricbuzz.com (including WTC), or sofascore.com URL..." style="flex:1; min-width:240px;" />
+        <button onclick="importUrl()">Add from URL</button>
+        <button onclick="exportProfile()">Export JSON</button>
+        <button onclick="document.getElementById('importFile').click()">Import JSON</button>
+        <input id="importFile" type="file" accept=".json" style="display:none" onchange="importProfileFile(event)" />
+      </div>
+      <div class="muted">Open any team, league, match, or ICC World Test Championship page on FotMob, Cricbuzz, or Sofascore and paste its URL here, or use Export/Import JSON.</div>
+    </div>
+
+    <div class="card">
+      <h2>My Followed Teams, Leagues &amp; Matches <span id="followsCount" class="muted"></span></h2>
+      <div id="followsList" class="list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: TOTAL SETTINGS -->
+  <section id="tab-prefs" class="section">
+    <div class="card">
+      <h2>General &amp; Provider Controls</h2>
+      <div class="grid">
+        <div class="toggle-row">
+          <div>
+            <label for="prefProviderMode">Data Provider Mode</label>
+            <div class="toggle-desc">Only switches away from #1 if unavailable; auto-returns when back</div>
+          </div>
+          <select id="prefProviderMode" onchange="saveGeneralPrefs()">
+            <option value="auto">Auto Failover by Priority (FotMob #1 Default)</option>
+            <option value="fotmob">FotMob Only (Football)</option>
+            <option value="espn">ESPN Only (Football)</option>
+            <option value="sofascore">Sofascore Only (No Failover)</option>
+          </select>
+        </div>
+        <div class="toggle-row" style="align-items:flex-start;">
+          <div>
+            <label>Provider Priority Order</label>
+            <div class="toggle-desc">Used in Auto mode (1st choice first, falls back only if blocked)</div>
+          </div>
+          <div id="prefProviderOrder" style="display:flex; flex-direction:column; gap:5px; min-width:210px;"></div>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <label>Live Poll Interval (sec)</label>
+            <div class="toggle-desc">3s–120s during live matches (3–5s lightning fast on FotMob/ESPN; Sofascore stays ≥15s)</div>
+          </div>
+          <input id="prefInterval" type="number" min="3" max="120" value="5" style="width:76px;" onchange="saveGeneralPrefs()" />
+        </div>
+        <div class="toggle-row">
+          <div>
+            <label for="prefSound">Notification Sound</label>
+            <div class="toggle-desc">Play Windows 11 sound (~5s banner duration)</div>
+          </div>
+          <label class="switch"><input id="prefSound" type="checkbox" onchange="saveGeneralPrefs()" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <label for="prefVolume">Alert Sound Volume (<span id="prefVolVal">40%</span>)</label>
+            <div class="toggle-desc">Controls volume for all alerts &amp; previews</div>
+          </div>
+          <input id="prefVolume" type="range" min="5" max="100" step="5" value="40" style="width:120px; accent-color:var(--accent);" oninput="document.getElementById('prefVolVal').textContent=this.value+'%'" onchange="saveGeneralPrefs()" />
+        </div>
+        <div class="toggle-row">
+          <div>
+            <label for="prefAutoStart">Start on Windows Boot</label>
+            <div class="toggle-desc">Silent tray launch via HKCU Run</div>
+          </div>
+          <label class="switch"><input id="prefAutoStart" type="checkbox" onchange="saveGeneralPrefs()" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <label for="prefDigestHour">Morning Digest Time</label>
+            <div class="toggle-desc">Local hour when daily match summary fires</div>
+          </div>
+          <select id="prefDigestHour" onchange="saveGeneralPrefs()">
+            <option value="7">07:00 AM</option>
+            <option value="8">08:00 AM</option>
+            <option value="9">09:00 AM</option>
+            <option value="10">10:00 AM</option>
+            <option value="11">11:00 AM</option>
+            <option value="12">12:00 PM</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <label>Mute Alerts</label>
+            <div class="toggle-desc">Temporarily silence all toasts</div>
+          </div>
+          <select id="prefMute" onchange="saveMutePref()">
+            <option value="0">Active (Not Muted)</option>
+            <option value="30">Mute 30 minutes</option>
+            <option value="120">Mute 2 hours</option>
+            <option value="-1">Mute Until Unmuted</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <label>Verify Windows 11 Toasts &amp; Sounds</label>
+            <div class="toggle-desc">Tests ~5s banner, your chosen sound &amp; Sofascore link</div>
+          </div>
+          <div class="row">
+            <button class="sm primary" onclick="testToast('football')">Test Goal</button>
+            <button class="sm primary" onclick="testToast('red_card')">Test Red Card</button>
+            <button class="sm primary" onclick="testToast('var')">Test VAR</button>
+            <button class="sm primary" onclick="testToast('cricket')">Test Wicket</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Custom Notification Tunes (Upload Your Own 1s Clip)</h2>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="customSoundFile" type="file" accept=".mp3,.wav,.m4a,.ogg,.aac,.wma" style="max-width:250px;" />
+        <input id="customSoundLabel" type="text" placeholder="Optional label (e.g. Goal Horn)" style="width:190px;" />
+        <select id="customSoundAssign">
+          <option value="">Add to dropdowns only</option>
+        </select>
+        <button class="primary" onclick="uploadCustomSound()">Upload &amp; Add Sound</button>
+      </div>
+      <div class="muted" style="margin-bottom:8px;">Supports MP3, WAV, M4A, OGG, AAC, WMA (up to 5 MB). Uploaded sounds appear at the top of every event's dropdown below.</div>
+      <div id="customSoundsList" class="list"></div>
+    </div>
+
+    <div class="card">
+      <h2>Football Alert Toggles (Global Defaults)</h2>
+      <div id="toggles-football" class="grid"></div>
+    </div>
+    <div class="card">
+      <h2>Cricket Alert Toggles (Global Defaults)</h2>
+      <div id="toggles-cricket" class="grid"></div>
+    </div>
+    <div class="card">
+      <h2>F1 / Motorsport &amp; Other Sports (Global Defaults)</h2>
+      <div id="toggles-other" class="grid"></div>
+    </div>
+  </section>
+</main>
+
+<!-- PER-FOLLOW OVERRIDE MODAL -->
+<div id="overrideModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <strong id="modalTitle">Custom Alert Overrides</strong>
+        <div class="muted" style="font-size:12px;">Override global defaults for this specific team, league, or match.</div>
+      </div>
+      <button class="sm" onclick="closeOverrideModal()">Close</button>
+    </div>
+    <div class="modal-body">
+      <div id="modalToggles" class="grid"></div>
+    </div>
+    <div class="modal-head" style="border-top:1px solid var(--border); border-bottom:none; justify-content:flex-end; gap:8px;">
+      <button onclick="resetOverrides()">Reset All to Inherit Global</button>
+      <button class="primary" onclick="saveOverrides()">Save Overrides</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastMsg" class="toast-msg"></div>
+
+<script>
+let STATE = { settings: {}, toggle_meta: [], sound_catalog: [], custom_sounds: [], follows: [], schedule: {}, auto_start: false };
+let EDIT_FOLLOW_ID = null;
+let PREVIEW_AUDIO = null;
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function showMsg(msg) {
+  const el = document.getElementById("toastMsg");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._msgTimer);
+  window._msgTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
+}
+
+async function api(path, body = null) {
+  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { method: "GET" };
+  const res = await fetch(path, opts);
+  return await res.json();
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("tab-" + name).classList.add("active");
+}
+
+async function loadState() {
+  STATE = await api("/api/state");
+  renderAll();
+}
+
+function renderAll() {
+  document.getElementById("statusPill").textContent = STATE.schedule.status_text || "Ready";
+  renderSchedule();
+  renderFollows();
+  renderPreferences();
+}
+
+function clearScheduleFilter() {
+  document.getElementById("upFilterText").value = "";
+  document.getElementById("upFilterSport").value = "all";
+  document.getElementById("upFilterLeague").value = "";
+  document.getElementById("upFilterDay").value = "all";
+  renderSchedule();
+}
+
+function renderSchedule() {
+  const live = STATE.schedule.live_matches || [];
+  const ended = STATE.schedule.ended_matches || [];
+  const up = STATE.schedule.upcoming_matches || [];
+  document.getElementById("liveCount").textContent = `(${live.length})`;
+  document.getElementById("endedCount").textContent = `(${ended.length})`;
+
+  const lgSel = document.getElementById("upFilterLeague");
+  if (lgSel && document.activeElement !== lgSel) {
+    const leagues = Array.from(new Set(up.map(m => m.league_name).filter(Boolean))).sort();
+    const lgSig = leagues.join("|");
+    if (lgSel.dataset.sig !== lgSig) {
+      const prevLg = lgSel.value;
+      lgSel.innerHTML = '<option value="">All Leagues (' + leagues.length + ')</option>' +
+        leagues.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
+      lgSel.value = leagues.includes(prevLg) ? prevLg : "";
+      lgSel.dataset.sig = lgSig;
+    }
+  }
+
+  const q = (document.getElementById("upFilterText")?.value || "").trim().toLowerCase();
+  const fSport = document.getElementById("upFilterSport")?.value || "all";
+  const fLeague = document.getElementById("upFilterLeague")?.value || "";
+  const fDay = document.getElementById("upFilterDay")?.value || "all";
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const tomStart = new Date(todayStart.getTime() + 86400000);
+  const afterTom = new Date(todayStart.getTime() + 2 * 86400000);
+
+  const QUERY_ALIASES = {
+    manchester: ["manchester", "man united", "man utd", "man city"],
+    "man utd": ["man utd", "man united", "manchester united"],
+    "man united": ["man united", "manchester united"],
+    "man city": ["man city", "manchester city"],
+    ucl: ["ucl", "champions league"],
+    uel: ["uel", "europa league"],
+    isl: ["isl", "indian super league"],
+    barca: ["barca", "barcelona"],
+    psg: ["psg", "paris saint"],
+    spurs: ["spurs", "tottenham"],
+    kkr: ["kkr", "kolkata knight riders"],
+  };
+
+  const filteredUp = up.filter(m => {
+    if (fSport !== "all" && m.sport !== fSport) return false;
+    if (fLeague && m.league_name !== fLeague) return false;
+    if (fDay !== "all" && m.start_ts) {
+      const ms = m.start_ts * 1000;
+      if (fDay === "today" && !(ms >= todayStart.getTime() && ms < tomStart.getTime())) return false;
+      if (fDay === "tomorrow" && !(ms >= tomStart.getTime() && ms < afterTom.getTime())) return false;
+    }
+    if (q) {
+      const hay = `${m.home_name} ${m.away_name} ${m.league_name} ${m.sport}`.toLowerCase();
+      const terms = QUERY_ALIASES[q] || [q];
+      if (!terms.some(t => hay.includes(t))) return false;
+    }
+    return true;
+  });
+
+  document.getElementById("upCount").textContent =
+    filteredUp.length === up.length ? `(${up.length})` : `(showing ${filteredUp.length} of ${up.length})`;
+
+  const liveEl = document.getElementById("liveList");
+  liveEl.innerHTML = live.length ? live.map(m => `
+    <div class="item">
+      <div class="item-main">
+        <div class="item-title">
+          <span class="badge live">LIVE ${esc(m.minute_display)}</span>
+          ${esc(m.home_name)} <strong>${esc(m.home_score || "0")} - ${esc(m.away_score || "0")}</strong> ${esc(m.away_name)}
+        </div>
+        <div class="item-sub">${esc(m.sport.toUpperCase())} • ${esc(m.league_name)}</div>
+      </div>
+      <a href="${esc(m.url)}" target="_blank">Open Match ↗</a>
+    </div>
+  `).join("") : '<div class="muted">No live tracked matches right now.</div>';
+
+  const endedEl = document.getElementById("endedList");
+  endedEl.innerHTML = ended.length ? ended.map(m => {
+    const isStumps = m.status_type === "stumps";
+    const badgeCls = isStumps ? "stumps" : "ended";
+    const badgeTxt = isStumps ? "STUMPS" : esc(m.minute_display || "FT");
+    const descTxt = m.status_desc ? ` • ${esc(m.status_desc)}` : "";
+    return `
+    <div class="item">
+      <div class="item-main">
+        <div class="item-title">
+          <span class="badge ${badgeCls}">${badgeTxt}</span>
+          ${esc(m.home_name)} <strong>${esc(m.home_score || "0")} - ${esc(m.away_score || "0")}</strong> ${esc(m.away_name)}
+        </div>
+        <div class="item-sub">${esc(m.sport.toUpperCase())} • ${esc(m.league_name)}${descTxt}</div>
+      </div>
+      <a href="${esc(m.url)}" target="_blank">Open Match ↗</a>
+    </div>
+  `;
+  }).join("") : '<div class="muted">No stumps or ended matches today.</div>';
+
+  const upEl = document.getElementById("upcomingList");
+  upEl.innerHTML = filteredUp.length ? filteredUp.map(m => {
+    const dt = m.start_ts ? new Date(m.start_ts * 1000).toLocaleString([], { weekday:"short", month:"short", day:"numeric", hour:"2-digit", minute:"2-digit" }) : "TBD";
+    return `
+      <div class="item">
+        <div class="item-main">
+          <div class="item-title">${esc(m.home_name)} vs ${esc(m.away_name)}</div>
+          <div class="item-sub">${esc(m.sport.toUpperCase())} • ${esc(m.league_name)} • ${esc(dt)}</div>
+        </div>
+        <a href="${esc(m.url)}" target="_blank">Match Page ↗</a>
+      </div>
+    `;
+  }).join("") : `<div class="muted">${up.length ? 'No upcoming matches match your filter.' : 'No upcoming matches found for your current follows in the next 7 days.'}</div>`;
+}
+
+function renderFollows() {
+  const list = STATE.follows || [];
+  document.getElementById("followsCount").textContent = `(${list.length})`;
+  const el = document.getElementById("followsList");
+  if (!list.length) {
+    el.innerHTML = '<div class="muted">You are not following any teams, leagues, or matches yet. Use Search above!</div>';
+    return;
+  }
+  el.innerHTML = list.map(f => {
+    const ovCount = Object.keys(f.overrides || {}).length;
+    const isWomenSub = (f.subtitle || "").toLowerCase().includes("women") && !(f.name || "").toLowerCase().includes("women");
+    const displayName = isWomenSub ? `${f.name} (Women)` : f.name;
+    const spPin = f.source_provider || "auto";
+    let fUrl = "";
+    let fSrc = "";
+    if (f.provider === "cricbuzz") {
+      fSrc = "Cricbuzz ↗";
+      if (f.entity_id === "cb_wtc") fUrl = "https://www.cricbuzz.com/cricket-stats/points-table/test/icc-world-test-championship";
+      else if (f.entity_type === "team" && /^\d+$/.test(String(f.entity_id || ""))) fUrl = `https://www.cricbuzz.com/cricket-team/${f.slug || 'team'}/${f.entity_id}`;
+      else if (f.entity_type === "league" && /^\d+$/.test(String(f.entity_id || ""))) fUrl = `https://www.cricbuzz.com/cricket-series/${f.entity_id}/${f.slug || 'matches'}`;
+      else if (f.entity_type === "match" && f.slug) fUrl = `https://www.cricbuzz.com${f.slug}`;
+    } else if (f.provider === "fotmob") {
+      fSrc = "FotMob ↗";
+      if (f.entity_type === "team") fUrl = `https://www.fotmob.com/teams/${f.entity_id}/overview/${f.slug || 'overview'}`;
+      else if (f.entity_type === "league") fUrl = `https://www.fotmob.com/leagues/${f.entity_id}/overview/${f.slug || 'overview'}`;
+    } else if (f.provider === "sofascore" && spPin === "sofascore") {
+      fSrc = "Sofascore ↗";
+      if (f.entity_type === "team") fUrl = `https://www.sofascore.com/team/${f.sport}/${f.slug || 'team'}/${f.entity_id}`;
+      else if (f.entity_type === "league") fUrl = `https://www.sofascore.com/tournament/${f.sport}/intl/${f.slug || 'league'}/${f.entity_id}`;
+    }
+    const spControl = f.sport === "cricket"
+      ? `<span class="badge" style="background:#064e3b;color:#6ee7b7;">Cricbuzz</span>`
+      : `<select style="padding:3px 6px;font-size:11px;" title="Data source for this follow" onchange="changeFollowSource(${f.id}, this.value)">
+          <option value="auto" ${spPin === 'auto' ? 'selected' : ''}>FotMob / Auto</option>
+          <option value="sofascore" ${spPin === 'sofascore' ? 'selected' : ''}>Sofascore Only</option>
+          <option value="fotmob" ${spPin === 'fotmob' ? 'selected' : ''}>FotMob Only</option>
+        </select>`;
+    return `
+      <div class="item">
+        <div class="item-main">
+          <div class="item-title">
+            <span class="badge">${esc(f.entity_type)}</span>
+            ${esc(displayName)}
+            ${ovCount ? `<span class="badge" style="background:#312e81;color:#c7d2fe;">${ovCount} custom overrides</span>` : ''}
+          </div>
+          <div class="item-sub">${esc(f.sport.toUpperCase())}${f.subtitle ? ' • ' + esc(f.subtitle) : ''}</div>
+        </div>
+        <div class="row">
+          ${spControl}
+          ${fUrl ? `<a href="${esc(fUrl)}" target="_blank" style="font-size:12px;">${fSrc}</a>` : ''}
+          <label class="switch" title="Enable/Pause alerts for this follow">
+            <input type="checkbox" ${f.enabled ? 'checked' : ''} onchange="toggleFollow(${f.id}, this.checked)" />
+            <span class="slider"></span>
+          </label>
+          <button class="sm" onclick="openOverrideModal(${f.id})">Custom Alerts</button>
+          <button class="sm danger" onclick="deleteFollow(${f.id})">Remove</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderPreferences() {
+  const s = STATE.settings;
+  document.getElementById("prefProviderMode").value = s.provider_mode || "auto";
+  renderProviderOrder();
+  document.getElementById("prefInterval").value = s.poll_interval_sec || 10;
+  document.getElementById("prefSound").checked = !!s.sound_enabled;
+  const vol = Number(s.sound_volume ?? 40);
+  document.getElementById("prefVolume").value = vol;
+  document.getElementById("prefVolVal").textContent = vol + "%";
+  document.getElementById("prefDigestHour").value = String(s.digest_hour ?? 9);
+  document.getElementById("prefAutoStart").checked = !!STATE.auto_start;
+
+  const mu = Number(s.mute_until || 0);
+  document.getElementById("prefMute").value = mu === -1 ? "-1" : (mu > Date.now() / 1000 ? "30" : "0");
+
+  const assignSel = document.getElementById("customSoundAssign");
+  const prevAssign = assignSel.value;
+  assignSel.innerHTML = '<option value="">Add to dropdowns only</option>' +
+    (STATE.toggle_meta || []).map(m => `<option value="${esc(m.key)}">Assign to: ${esc(m.label)}</option>`).join("");
+  assignSel.value = prevAssign;
+
+  const csList = STATE.custom_sounds || [];
+  const csEl = document.getElementById("customSoundsList");
+  csEl.innerHTML = csList.length ? csList.map(c => `
+    <div class="item">
+      <div class="item-main">
+        <div class="item-title">${esc(c.label)}</div>
+        <div class="item-sub">${esc(c.filename)}</div>
+      </div>
+      <div class="row">
+        <button class="sm" type="button" onclick="playSoundId('${esc(c.id)}')">▶ Listen</button>
+        <button class="sm danger" type="button" onclick="deleteCustomSound('${esc(c.id)}')">Remove</button>
+      </div>
+    </div>
+  `).join("") : '<div class="muted">No custom sounds uploaded yet.</div>';
+
+  const prefs = s.notify_prefs || {};
+  const sounds = s.event_sounds || {};
+  const catalog = STATE.sound_catalog || [];
+  const buckets = { football: [], cricket: [], other: [] };
+  for (const m of STATE.toggle_meta || []) {
+    (buckets[m.sport] || buckets.other).push(m);
+  }
+  for (const [sport, items] of Object.entries(buckets)) {
+    const el = document.getElementById("toggles-" + sport);
+    el.innerHTML = items.map(m => {
+      const curSound = sounds[m.key] || m.sound || "win_default";
+      const opts = catalog.map(c => `<option value="${esc(c.id)}" ${c.id === curSound ? 'selected' : ''}>${esc(c.label)}</option>`).join("");
+      return `
+        <div class="toggle-card">
+          <div class="toggle-card-top">
+            <div>
+              <label for="tg_${m.key}">${esc(m.label)}</label>
+              <div class="toggle-desc">${esc(m.desc)}</div>
+            </div>
+            <label class="switch">
+              <input id="tg_${m.key}" type="checkbox" ${prefs[m.key] ? 'checked' : ''} onchange="toggleGlobalPref('${m.key}', this.checked)" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="sound-bar">
+            <select id="snd_${m.key}" onchange="saveEventSound('${m.key}', this.value)">${opts}</select>
+            <button class="sm" type="button" onclick="listenSound('${m.key}')" title="Listen to selected sound">▶ Listen</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+function quickSearch(q, sport) {
+  document.getElementById("searchQuery").value = q;
+  document.getElementById("searchSport").value = sport;
+  doSearch();
+}
+
+async function doSearch() {
+  const q = document.getElementById("searchQuery").value.trim();
+  if (!q) return;
+  const sport = document.getElementById("searchSport").value;
+  const el = document.getElementById("searchResults");
+  el.innerHTML = '<div class="muted">Searching...</div>';
+  const data = await api("/api/search", { query: q, sport });
+  const results = data.results || [];
+  if (!results.length) {
+    el.innerHTML = '<div class="muted">No matches found. Try another keyword.</div>';
+    return;
+  }
+  const followedKeys = new Set((STATE.follows || []).map(f => `${f.entity_type}:${f.entity_id}`));
+  el.innerHTML = results.map((r, idx) => {
+    const key = `${r.entity_type}:${r.entity_id}`;
+    const isFollowed = followedKeys.has(key);
+    window._lastResults = results;
+    const p = (r.provider || "fotmob").toLowerCase();
+    const srcLabel = p === "fotmob" ? "FotMob ↗" : (p === "cricbuzz" ? "Cricbuzz ↗" : "Sofascore ↗");
+    return `
+      <div class="item">
+        <div class="item-main">
+          <div class="item-title">
+            <span class="badge">${esc(r.entity_type)}</span>
+            ${esc(r.name)}
+          </div>
+          <div class="item-sub">${esc(r.sport.toUpperCase())} • ${esc(r.subtitle)}</div>
+        </div>
+        <div class="row">
+          ${r.url ? `<a href="${esc(r.url)}" target="_blank" style="font-size:12px;">${srcLabel}</a>` : ''}
+          <button class="sm ${isFollowed ? '' : 'primary'}" ${isFollowed ? 'disabled' : ''} onclick="followResult(${idx})">
+            ${isFollowed ? 'Following ✓' : '+ Follow'}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function followResult(idx) {
+  const r = (window._lastResults || [])[idx];
+  if (!r) return;
+  await api("/api/follows", r);
+  showMsg(`Followed ${r.name}`);
+  await loadState();
+  doSearch();
+}
+
+async function importUrl() {
+  const url = document.getElementById("importUrl").value.trim();
+  if (!url) return;
+  const res = await api("/api/import_url", { url });
+  if (res.ok) {
+    document.getElementById("importUrl").value = "";
+    showMsg(`Imported ${res.follow.name}`);
+    await loadState();
+  } else {
+    showMsg(res.error || "Failed to parse Sofascore URL");
+  }
+}
+
+async function exportProfile() {
+  const data = await api("/api/export");
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "sofascore-notifier-follows.json";
+  a.click();
+}
+
+function importProfileFile(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      const res = await api("/api/import_profile", parsed);
+      showMsg(`Imported ${res.imported || 0} follows`);
+      await loadState();
+    } catch {
+      showMsg("Invalid JSON profile file");
+    }
+  };
+  reader.readAsText(file);
+}
+
+async function toggleFollow(id, enabled) {
+  await api("/api/follows/update", { id, enabled });
+  await loadState();
+}
+
+async function changeFollowSource(id, source_provider) {
+  await api("/api/follows/update", { id, source_provider });
+  showMsg(`Source set to ${source_provider === 'sofascore' ? 'Sofascore Only' : (source_provider === 'fotmob' ? 'FotMob Only' : 'FotMob / Auto')}`);
+  await loadState();
+}
+
+async function deleteFollow(id) {
+  await api("/api/follows/delete", { id });
+  showMsg("Removed follow");
+  await loadState();
+}
+
+async function saveGeneralPrefs() {
+  const res = await api("/api/settings", {
+    provider_mode: document.getElementById("prefProviderMode").value || "auto",
+    poll_interval_sec: Number(document.getElementById("prefInterval").value || 10),
+    sound_enabled: document.getElementById("prefSound").checked,
+    sound_volume: Number(document.getElementById("prefVolume").value || 40),
+    digest_hour: Number(document.getElementById("prefDigestHour").value || 9),
+    auto_start: document.getElementById("prefAutoStart").checked,
+  });
+  STATE.settings = res.settings;
+  STATE.auto_start = res.auto_start;
+  renderProviderOrder();
+  showMsg("Settings saved");
+}
+
+function renderProviderOrder() {
+  const el = document.getElementById("prefProviderOrder");
+  if (!el) return;
+  const order = (STATE.settings && STATE.settings.provider_priority) || ["fotmob", "espn", "sofascore"];
+  const names = { sofascore: "Sofascore (All Sports)", fotmob: "FotMob (Football)", espn: "ESPN (Football)" };
+  const isAuto = (document.getElementById("prefProviderMode")?.value || "auto") === "auto";
+  el.style.opacity = isAuto ? "1" : "0.55";
+  el.innerHTML = order.map((p, idx) => `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--panel2); border:1px solid var(--border); border-radius:6px; padding:4px 8px;">
+      <span style="font-size:12px;"><strong>${idx + 1}.</strong> ${esc(names[p] || p)}</span>
+      <span style="display:flex; gap:4px;">
+        <button class="sm" type="button" ${idx === 0 ? "disabled" : ""} onclick="moveProvider(${idx}, -1)" title="Move Up">↑</button>
+        <button class="sm" type="button" ${idx === order.length - 1 ? "disabled" : ""} onclick="moveProvider(${idx}, 1)" title="Move Down">↓</button>
+      </span>
+    </div>
+  `).join("");
+}
+
+async function moveProvider(idx, delta) {
+  const order = [...((STATE.settings && STATE.settings.provider_priority) || ["fotmob", "espn", "sofascore"])];
+  const target = idx + delta;
+  if (target < 0 || target >= order.length) return;
+  [order[idx], order[target]] = [order[target], order[idx]];
+  const res = await api("/api/settings", { provider_priority: order });
+  STATE.settings = res.settings;
+  renderProviderOrder();
+  showMsg("Priority saved: " + order.map((p, i) => `${i + 1}.${p}`).join(" > "));
+}
+
+async function saveMutePref() {
+  const val = Number(document.getElementById("prefMute").value);
+  let mute_until = 0;
+  if (val === -1) mute_until = -1;
+  else if (val > 0) mute_until = Math.floor(Date.now() / 1000) + val * 60;
+  await api("/api/settings", { mute_until });
+  showMsg(val === 0 ? "Alerts unmuted" : "Mute updated");
+  await loadState();
+}
+
+async function toggleGlobalPref(key, checked) {
+  await api("/api/settings", { notify_prefs: { [key]: checked } });
+  STATE.settings.notify_prefs[key] = checked;
+  showMsg("Alert preference saved");
+}
+
+async function saveEventSound(key, soundId) {
+  await api("/api/settings", { event_sounds: { [key]: soundId } });
+  if (!STATE.settings.event_sounds) STATE.settings.event_sounds = {};
+  STATE.settings.event_sounds[key] = soundId;
+  showMsg("Sound updated");
+  listenSound(key);
+}
+
+async function listenSound(key) {
+  const sel = document.getElementById("snd_" + key);
+  const soundId = sel ? sel.value : "win_default";
+  await playSoundId(soundId);
+}
+
+async function playSoundId(soundId) {
+  if (soundId === "silent") {
+    showMsg("Silent selected (no audio)");
+    return;
+  }
+  if (soundId === "win_default") {
+    await api("/api/preview_sound", { sound_id: "win_default" });
+    showMsg("Playing Windows default toast sound");
+    return;
+  }
+  if (PREVIEW_AUDIO) {
+    PREVIEW_AUDIO.pause();
+    PREVIEW_AUDIO = null;
+  }
+  const audio = new Audio(`/api/sound_file?id=${encodeURIComponent(soundId)}`);
+  audio.volume = Math.max(0.05, Math.min(1.0, Number(STATE.settings.sound_volume ?? 40) / 100));
+  PREVIEW_AUDIO = audio;
+  audio.play().catch(async () => {
+    await api("/api/preview_sound", { sound_id: soundId });
+  });
+}
+
+function uploadCustomSound() {
+  const fileEl = document.getElementById("customSoundFile");
+  const file = fileEl.files[0];
+  if (!file) {
+    showMsg("Choose an audio file first (.mp3, .wav, .m4a, etc.)");
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    showMsg("File must be under 5 MB");
+    return;
+  }
+  const label = document.getElementById("customSoundLabel").value.trim();
+  const assignTo = document.getElementById("customSoundAssign").value;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const res = await api("/api/custom_sounds/upload", {
+      filename: file.name,
+      label,
+      assign_to: assignTo,
+      data_b64: reader.result,
+    });
+    if (res.ok) {
+      fileEl.value = "";
+      document.getElementById("customSoundLabel").value = "";
+      showMsg(`Added ${res.sound.label}`);
+      await loadState();
+      playSoundId(res.sound.id);
+    } else {
+      showMsg(res.error || "Upload failed");
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+async function deleteCustomSound(soundId) {
+  const res = await api("/api/custom_sounds/delete", { sound_id: soundId });
+  if (res.ok) {
+    showMsg("Custom sound removed");
+    await loadState();
+  }
+}
+
+async function testToast(kind) {
+  const res = await api("/api/test_toast", { kind });
+  showMsg(res.ok ? `Sent test ${kind} notification!` : `Toast error: ${res.error}`);
+}
+
+async function refreshSchedule() {
+  await api("/api/refresh", {});
+  showMsg("Refreshing schedule...");
+  setTimeout(loadState, 1500);
+}
+
+function openOverrideModal(followId) {
+  const f = (STATE.follows || []).find(x => x.id === followId);
+  if (!f) return;
+  EDIT_FOLLOW_ID = followId;
+  document.getElementById("modalTitle").textContent = `Custom Alerts: ${f.name}`;
+  const ov = f.overrides || {};
+  const meta = (STATE.toggle_meta || []).filter(m =>
+    f.sport === "football" ? m.sport === "football" :
+    f.sport === "cricket" ? m.sport === "cricket" : true
+  );
+  document.getElementById("modalToggles").innerHTML = meta.map(m => {
+    const val = (m.key in ov) ? (ov[m.key] ? "true" : "false") : "inherit";
+    return `
+      <div class="toggle-row">
+        <div>
+          <label>${esc(m.label)}</label>
+          <div class="toggle-desc">Global: ${STATE.settings.notify_prefs[m.key] ? "ON" : "OFF"}</div>
+        </div>
+        <select class="ov-select" data-key="${m.key}">
+          <option value="inherit" ${val==="inherit"?"selected":""}>Inherit Global</option>
+          <option value="true" ${val==="true"?"selected":""}>Force ON</option>
+          <option value="false" ${val==="false"?"selected":""}>Force OFF</option>
+        </select>
+      </div>
+    `;
+  }).join("");
+  document.getElementById("overrideModal").classList.add("open");
+}
+
+function closeOverrideModal() {
+  document.getElementById("overrideModal").classList.remove("open");
+  EDIT_FOLLOW_ID = null;
+}
+
+function resetOverrides() {
+  document.querySelectorAll(".ov-select").forEach(s => { s.value = "inherit"; });
+}
+
+async function saveOverrides() {
+  if (!EDIT_FOLLOW_ID) return;
+  const overrides = {};
+  document.querySelectorAll(".ov-select").forEach(sel => {
+    if (sel.value === "true") overrides[sel.dataset.key] = true;
+    else if (sel.value === "false") overrides[sel.dataset.key] = false;
+  });
+  await api("/api/follows/update", { id: EDIT_FOLLOW_ID, overrides });
+  closeOverrideModal();
+  showMsg("Custom overrides saved");
+  await loadState();
+}
+
+function closeUI() {
+  navigator.sendBeacon("/api/close", "{}");
+  showMsg("Web UI server stopped to free memory. You can close this tab.");
+}
+
+window.addEventListener("beforeunload", () => {
+  navigator.sendBeacon("/api/close", "{}");
+});
+
+setInterval(() => { api("/api/heartbeat", {}).catch(() => {}); }, 30000);
+setInterval(() => {
+  const st = (STATE.schedule && STATE.schedule.status_text) || "";
+  if (st.includes("Initializing") || st.includes("Syncing") || document.getElementById("tab-schedule").classList.contains("active")) {
+    loadState().catch(() => {});
+  }
+}, 3000);
+
+loadState();
+</script>
+</body>
+</html>

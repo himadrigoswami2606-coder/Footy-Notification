@@ -1,0 +1,10 @@
+[project]
+name = "footy-notification"
+version = "0.2.0"
+description = "Ultra-lightweight Windows 11 live-score desktop notifier for Football (FotMob, ESPN), Cricket (Cricbuzz), and F1/Multi-Sport (Sofascore)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "curl_cffi>=0.7.0",
+]
